@@ -1,100 +1,113 @@
+# Managed CI: do not edit job logic here. Change parameters, or the shared workflows in srobroek/ci-workflows.
+#
+# Pool routing is best-effort: when the pool is busy or unreachable, a routed job runs on
+# ubuntu-latest instead. ci-gate / verdict is the check to require; ci-ok mirrors it so the
+# ruleset keeps working until it requires ci-gate / verdict.
 name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    # edited: a retitled PR runs pr-title again. ready_for_review: ci-gate fails on a draft.
+    types: [opened, edited, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # Manual runs only: CI has no schedule. A dispatch is also the only trigger that runs Scorecard.
+  # CodeQL is not part of this workflow: GitHub's default setup runs it.
+  workflow_dispatch:
 
 permissions: {}
 
+# A new push cancels the PR's older run. Runs on main are never cancelled.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  lint:
-    name: lint
+  plan:
+    uses: srobroek/ci-workflows/.github/workflows/plan.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    with:
+      merge-queue: "false"
+      bot-login: ${{ vars.RELEASE_APP_BOT_LOGIN }}
+      # A release PR runs every lane, as the old CI did, so the release PR gets the heavy tier and the gate.
+      release-pr-lanes: '["lint","test","msrv","crate","supply-chain","security","secrets-scan","pr-title"]'
+      blacksmith-enabled: ${{ vars.BLACKSMITH_ENABLED }}
+    secrets:
+      RUNNER_SELECT_APP_KEY: ${{ secrets.RUNNER_SELECT_APP_KEY }}
+
+  # fmt and clippy -D warnings
+  lint:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).lint }}
+    uses: srobroek/ci-workflows/.github/workflows/lint.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    permissions:
+      contents: read
+    with:
+      recipe: check
+      languages: '["rust"]'
+      runs-on: ${{ needs.plan.outputs.runs-on-light }}
+
+  # The pinned toolchain on Linux (routed), macOS and Windows (hosted).
+  test:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).test }}
+    uses: srobroek/ci-workflows/.github/workflows/test.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    permissions:
+      contents: read
+    with:
+      runner: nextest
+      os: '["ubuntu-latest","macos-latest","windows-latest"]'
+      features: all-features
+      doctests: true
+      setup: '{"tools": "rust@1.99.1"}'
+      runs-on: ${{ needs.plan.outputs.runs-on-heavy }}
+
+  msrv:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).msrv }}
+    uses: srobroek/ci-workflows/.github/workflows/test.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    permissions:
+      contents: read
+    with:
+      runner: nextest
+      name: msrv
+      features: all-features
+      doctests: true
+      setup: '{"tools": "rust@1.88"}'
+      runs-on: ${{ needs.plan.outputs.runs-on-heavy }}
+
+  # Local: no shared block covers rustdoc with -D warnings, cargo publish --dry-run or cargo-semver-checks.
+  crate:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).crate }}
+    runs-on: ${{ fromJSON(needs.plan.outputs.runs-on-light || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --all-features -- -D warnings
-      - run: cargo test --all-features
+      - uses: srobroek/ci-workflows/actions/setup-ci@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+        with:
+          tools: rust@1.99.1
       - name: Build the docs
         run: cargo doc --no-deps --all-features
         env:
           RUSTDOCFLAGS: "-D warnings"
-
-  test:
-    name: test (${{ matrix.os }})
-    permissions:
-      contents: read
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
-      - run: cargo test --all-features
-
-  msrv:
-    name: msrv (1.88)
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install Rust 1.88
-        run: rustup toolchain install 1.88 --profile minimal
-      - run: cargo +1.88 test --all-features
-
-  package:
-    name: package
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the pinned toolchain
-        run: rustup toolchain install
       - run: cargo publish --dry-run
-
-  semver:
-    name: semver
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       # Before the first release there is no baseline on crates.io to compare against.
       - name: Check whether a release exists on crates.io
+        if: ${{ github.event_name == 'pull_request' }}
         id: published
         run: |
           code=$(curl -sS -o /dev/null -w '%{http_code}' \
-            -A 'frontmatter-spans-ci (https://github.com/srobroek/frontmatter-spans)' \
+            -A 'frontmatter-spans-ci (https://github.com/slopvac/frontmatter-spans)' \
             https://crates.io/api/v1/crates/frontmatter-spans)
           case "$code" in
             200) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
@@ -108,42 +121,67 @@ jobs:
               ;;
           esac
       - name: Check semver compatibility
-        if: steps.published.outputs.exists == 'true'
+        if: ${{ steps.published.outputs.exists == 'true' }}
         uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
 
-  deny:
-    name: deny
+  # cargo-deny (deny.toml), osv-scanner and zizmor.
+  supply-chain:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
+    uses: srobroek/ci-workflows/.github/workflows/supply-chain.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
     permissions:
       contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@70f81531115945ba6eb6b941ec9d39d063438eb9 # v2.1.2
+    with:
+      sarif: false
+      runs-on: ${{ needs.plan.outputs.runs-on-light }}
+
+  security:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
+    uses: srobroek/ci-workflows/.github/workflows/security.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    permissions:
+      contents: read
+      actions: read
+    with:
+      sarif: false
+
+  secrets-scan:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
+    uses: srobroek/ci-workflows/.github/workflows/secrets-scan.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    permissions:
+      contents: read
+    with:
+      sarif: false
 
   pr-title:
-    name: pr-title
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: read
-    steps:
-      - uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['pr-title'] }}
+    uses: srobroek/ci-workflows/.github/workflows/pr-title.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    permissions: {}
 
-  # The single required check. Skipped jobs (the PR-only ones on a push) pass.
+  ci-gate:
+    if: ${{ always() }}
+    needs: [plan, lint, test, msrv, crate, supply-chain, security, secrets-scan, pr-title]
+    uses: srobroek/ci-workflows/.github/workflows/ci-gate.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    permissions: {}
+    with:
+      needs: ${{ toJSON(needs) }}
+      plan: ${{ needs.plan.outputs.lanes }}
+      planner: plan
+
+  # Transitional: the main ruleset requires the context "ci-ok". Drop this job once the ruleset
+  # requires "ci-gate / verdict".
   ci-ok:
     name: ci-ok
-    if: always()
-    needs: [lint, test, msrv, package, semver, deny, pr-title]
-    permissions:
-      contents: read
+    if: ${{ always() }}
+    needs: ci-gate
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Fail when a required job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - name: Fail unless ci-gate passed
+        if: ${{ needs.ci-gate.result != 'success' }}
         run: |
-          echo "A required job failed or was cancelled."
+          echo "ci-gate did not pass."
           exit 1

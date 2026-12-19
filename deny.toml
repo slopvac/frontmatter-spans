@@ -20,6 +20,14 @@ allow = [
   "CDLA-Permissive-2.0",
 ]
 
+# libfuzzer-sys (fuzz crate only) ships LLVM code under the NCSA licence.
+exceptions = [{ crate = "libfuzzer-sys", allow = ["NCSA"] }]
+
+# The fuzz crate is unpublished and has no licence; the shared supply-chain workflow checks it
+# as its own workspace.
+[licenses.private]
+ignore = true
+
 [advisories]
 version = 2
 yanked = "deny"
@@ -27,6 +35,7 @@ yanked = "deny"
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true # the unpublished fuzz crate depends on the parent by path
 highlight = "all"
 
 [sources]
