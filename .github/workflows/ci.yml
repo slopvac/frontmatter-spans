@@ -44,6 +44,7 @@ jobs:
     permissions:
       contents: read
     with:
+      recipe: check
       languages: '["rust"]'
       runs-on: ${{ needs.plan.outputs.runs-on-light }}
 
