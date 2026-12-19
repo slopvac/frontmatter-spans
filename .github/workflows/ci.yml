@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  # The merge queue runs CI on each entry; ci-ok is the required check there too.
+  merge_group:
   push:
     branches: [main]
 
