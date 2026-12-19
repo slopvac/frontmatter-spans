@@ -3,10 +3,12 @@
 # pool is busy, a routed job runs on ubuntu-latest.
 lanes:
   lint: {class: light}
-  test: {class: heavy}   # Linux leg; the macOS and Windows legs are hosted
+  test: {class: heavy}   # Linux only; the macOS and Windows legs run in heavy.yml (T3)
   msrv: {class: heavy}
   crate: {class: light}
   supply-chain: {class: light}
   security: {class: hosted}
   secrets-scan: {class: hosted}
   pr-title: {class: hosted, events: [pull_request]}
+  # T3 (docs/test-tiers.md): the macOS and Windows legs. Hosted runners, so no pool jobs.
+  heavy: {tier: heavy, class: hosted}
