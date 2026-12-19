@@ -38,8 +38,8 @@ jobs:
         with:
           tools: rust@1.99.1
           cargo-tools: cargo-nextest
-      - run: cargo nextest run --all-features --no-fail-fast
-      - run: cargo test --doc --all-features
+      - run: cargo nextest run --locked --all-features --no-fail-fast
+      - run: cargo test --locked --doc --all-features
 
   heavy-gate:
     if: ${{ always() }}
