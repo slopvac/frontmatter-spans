@@ -11,6 +11,8 @@ on:
     types: [opened, edited, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # Manual runs only: CI has no schedule. A dispatch is also the only trigger that runs Scorecard.
+  # CodeQL is not part of this workflow: GitHub's default setup runs it.
   workflow_dispatch:
 
 permissions: {}
@@ -32,6 +34,8 @@ jobs:
     with:
       merge-queue: "false"
       bot-login: ${{ vars.RELEASE_APP_BOT_LOGIN }}
+      # A release PR runs every lane, as the old CI did, so the release PR gets the heavy tier and the gate.
+      release-pr-lanes: '["lint","test","msrv","crate","supply-chain","security","secrets-scan","pr-title"]'
       blacksmith-enabled: ${{ vars.BLACKSMITH_ENABLED }}
     secrets:
       RUNNER_SELECT_APP_KEY: ${{ secrets.RUNNER_SELECT_APP_KEY }}
