@@ -1,5 +1,6 @@
 // Renovate config. Automerge (minor, patch, digest, lock file maintenance) waits for the CI check: ci-ok (workflow "CI").
 // Majors and 0.x versions never automerge.
+// Security updates skip the 3-day release age wait, so a vulnerability fix is not held back.
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
@@ -34,7 +35,8 @@
     "enabled": true,
     "labels": [
       "security"
-    ]
+    ],
+    "minimumReleaseAge": null
   },
   "lockFileMaintenance": {
     "enabled": true,
