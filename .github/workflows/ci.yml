@@ -8,7 +8,8 @@ name: CI
 on:
   pull_request:
     # edited: a retitled PR runs pr-title again. ready_for_review: ci-gate fails on a draft.
-    types: [opened, edited, synchronize, reopened, ready_for_review]
+    # labeled: the ci:heavy label starts the heavy tier on a PR.
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled]
   # The merge queue runs CI on each entry; ci-gate / verdict is the required check there too.
   merge_group:
   push:
@@ -30,13 +31,14 @@ env:
 
 jobs:
   plan:
-    uses: srobroek/ci-workflows/.github/workflows/plan.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/plan.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: read
     with:
       merge-queue: "false"
       bot-login: ${{ vars.RELEASE_APP_BOT_LOGIN }}
-      # A release PR runs every lane, as the old CI did, so the release PR gets the heavy tier and the gate.
+      # A release PR runs every lane, as the old CI did, and the heavy tier too (plan turns it on for
+      # a release-please PR), so rc-gate can read heavy / heavy-gate on the release PR's head.
       release-pr-lanes: '["lint","test","msrv","crate","supply-chain","security","secrets-scan","pr-title"]'
       blacksmith-enabled: ${{ vars.BLACKSMITH_ENABLED }}
     secrets:
@@ -46,7 +48,7 @@ jobs:
   lint:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).lint }}
-    uses: srobroek/ci-workflows/.github/workflows/lint.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/lint.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: read
     with:
@@ -54,16 +56,15 @@ jobs:
       languages: '["rust"]'
       runs-on: ${{ needs.plan.outputs.runs-on-light }}
 
-  # The pinned toolchain on Linux (routed), macOS and Windows (hosted).
+  # The pinned toolchain on Linux (routed). The macOS and Windows legs are in heavy.yml, T3.
   test:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).test }}
-    uses: srobroek/ci-workflows/.github/workflows/test.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/test.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: read
     with:
       runner: nextest
-      os: '["ubuntu-latest","macos-latest","windows-latest"]'
       features: all-features
       doctests: true
       setup: '{"tools": "rust@1.99.1"}'
@@ -72,7 +73,7 @@ jobs:
   msrv:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).msrv }}
-    uses: srobroek/ci-workflows/.github/workflows/test.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/test.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: read
     with:
@@ -95,7 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: srobroek/ci-workflows/actions/setup-ci@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+      - uses: srobroek/ci-workflows/actions/setup-ci@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
         with:
           tools: rust@1.99.1
       - name: Build the docs
@@ -130,7 +131,7 @@ jobs:
   supply-chain:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
-    uses: srobroek/ci-workflows/.github/workflows/supply-chain.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/supply-chain.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: read
     with:
@@ -140,7 +141,7 @@ jobs:
   security:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
-    uses: srobroek/ci-workflows/.github/workflows/security.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/security.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: read
       actions: read
@@ -150,7 +151,7 @@ jobs:
   secrets-scan:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
-    uses: srobroek/ci-workflows/.github/workflows/secrets-scan.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/secrets-scan.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: read
     with:
@@ -159,13 +160,22 @@ jobs:
   pr-title:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['pr-title'] }}
-    uses: srobroek/ci-workflows/.github/workflows/pr-title.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/pr-title.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions: {}
+
+  # T3: the macOS and Windows test legs. Runs on dispatch, the ci:heavy label and a release PR.
+  # Its gate job is named heavy / heavy-gate, which rc-gate reads on the release PR.
+  heavy:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).heavy }}
+    uses: ./.github/workflows/heavy.yml
+    permissions:
+      contents: read
 
   ci-gate:
     if: ${{ always() }}
-    needs: [plan, lint, test, msrv, crate, supply-chain, security, secrets-scan, pr-title]
-    uses: srobroek/ci-workflows/.github/workflows/ci-gate.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    needs: [plan, lint, test, msrv, crate, supply-chain, security, secrets-scan, pr-title, heavy]
+    uses: srobroek/ci-workflows/.github/workflows/ci-gate.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions: {}
     with:
       needs: ${{ toJSON(needs) }}

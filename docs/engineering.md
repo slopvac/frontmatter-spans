@@ -63,11 +63,17 @@ Never weaken an assertion or edit an expected value just to pass.
 ## CI
 
 `ci.yml` runs on pull requests and on pushes to `main`: `lint` (fmt, clippy, tests, docs),
-`test` (macOS and Windows), `msrv`, `package` (`cargo publish --dry-run`), `semver`
+`test` (Linux), `msrv`, `package` (`cargo publish --dry-run`), `semver`
 (cargo-semver-checks, pull requests only, skipped until a release is on crates.io), `deny`,
 `pr-title` (pull requests only) and `ci-ok`. `ci-ok` aggregates the rest and is the one required
 status check. Every action is pinned by commit SHA with a version comment, and Dependabot
 updates them weekly.
+
+The macOS and Windows test legs are the heavy tier (`heavy.yml`, T3 of the shared test tiers).
+They run on `workflow_dispatch`, on a PR with the `ci:heavy` label, on the release PR, and from
+`nightly.yml` when `main` has a commit since the last successful scheduled run. `heavy / heavy-gate`
+is the job that `release/rc-gate` reads on the release PR (`.github/release-families.yml`).
+`nightly.yml` also runs the supply-chain and security audits every night.
 
 ## Release flow
 
@@ -81,7 +87,9 @@ Commits. Version 0.x uses `bump-minor-pre-major`, so a breaking change bumps the
 4. The `verify` job has no OIDC permission. It checks out the commit SHA that release-please
    reports, not the tag name. `scripts/verify-release-tag.sh` fails unless the tag exists on the
    remote, peels to that SHA and matches the `Cargo.toml` version. Then `verify` runs
-   `cargo test --all-features` and `cargo package --locked`.
+   `cargo test --all-features` and `cargo package --locked`. The Linux test stays here as a check on
+   the tagged tree until `main` requires up-to-date branches. The release PR has already run the
+   heavy tier, with the macOS and Windows legs, on its head.
 5. The `publish` job runs in the `release` environment with only `contents: read` and
    `id-token: write`. It checks out the same SHA, repeats the tag check, skips if crates.io already
    has the version, then exchanges its OIDC token for a short-lived crates.io token

@@ -18,7 +18,7 @@ jobs:
   # The shared block opens the release PR and tags with the release App token.
   # Publishing stays local: it needs the release environment and an OIDC grant.
   release-please:
-    uses: srobroek/ci-workflows/.github/workflows/release-please.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: srobroek/ci-workflows/.github/workflows/release-please.yml@4f60ce152d6d3c9d9a1a76c2c806bd5515180d1b # v1.4.0
     permissions:
       contents: write
       pull-requests: write
@@ -28,7 +28,10 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Test and package the exact commit release-please tagged. No OIDC token here.
+  # Test and package the exact commit release-please tagged. No OIDC token here. The release PR
+  # already ran the heavy tier, macOS and Windows included (heavy / heavy-gate), and release/rc-gate
+  # (rc-gate.yml) holds the merge until it passes. main does not yet require up-to-date branches, so
+  # the Linux test stays here to cover a main that moved after that run.
   verify:
     needs: release-please
     timeout-minutes: 20
