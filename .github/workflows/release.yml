@@ -80,26 +80,12 @@ jobs:
         run: ./scripts/verify-release-tag.sh
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      # The first release (0.1.0) is published by hand, so skip when crates.io has this version.
-      - name: Check whether this version is already on crates.io
-        id: exists
-        env:
-          TAG: ${{ needs.release-please.outputs.tag_name }}
-        run: |
-          version="${TAG#v}"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' \
-            -A 'frontmatter-spans-release (https://github.com/srobroek/frontmatter-spans)' \
-            "https://crates.io/api/v1/crates/frontmatter-spans/${version}")
-          case "$code" in
-            200) echo "published=true" >> "$GITHUB_OUTPUT"; echo "Version ${version} is already on crates.io; skipping publish." ;;
-            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
-            *) echo "Unexpected HTTP ${code} from crates.io"; exit 1 ;;
-          esac
-      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-        id: auth
-        if: steps.exists.outputs.published == 'false'
-      - name: Publish to crates.io
-        if: steps.exists.outputs.published == 'false'
-        run: cargo publish --locked --no-verify # verify already tested and packaged this commit
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+      # The shared composite checks the tag against the families file, skips a version crates.io already
+      # has (0.1.0 was published by hand), checks that this job runs in environment release, exchanges
+      # this workflow's OIDC identity for a short-lived token and runs cargo publish --locked. no-verify
+      # keeps today's --no-verify: the verify job already tested and packaged this commit.
+      - uses: srobroek/ci-workflows/actions/publish-crates@0e0560699f989b85fa5bd0461024d4dbd098aba5 # v1.7.0
+        with:
+          tag: ${{ needs.release-please.outputs.tag_name }}
+          environment: release
+          no-verify: "true"
