@@ -98,8 +98,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # On a PR, check the head commit: a release PR is certified on its exact head, not the merge commit.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # A release PR is certified on its exact head. Any other run checks github.sha, so an
+          # ordinary PR's semver check tests the proposed merge, as the queue does.
+          ref: ${{ needs.plan.outputs.release-pr == 'true' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: sjors-agentic/ci-workflows/actions/setup-ci@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
         with:
