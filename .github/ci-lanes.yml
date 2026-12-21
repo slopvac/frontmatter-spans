@@ -1,14 +1,57 @@
-# Lanes for the shared plan job (sjors-agentic/ci-workflows, docs/plan.md).
-# A lane name is a job id in ci.yml. Routing is best-effort: when the
-# pool is busy, a routed job runs on ubuntu-latest.
+# Lanes for the shared plan job (sjors-agentic/ci-workflows, docs/plan.md). A lane name is a job id
+# in ci.yml. The class is informational: every job in ci.yml runs on ubuntu-latest (public
+# repository). The macOS and Windows legs in heavy.yml run on their own hosted runners.
+#
+# A pull request runs the T1 lanes. The merge queue runs every T1 and T2 lane in full (force).
+# msrv is a queue lane: it does not run on an ordinary PR. A release PR runs the heavy tier
+# (plan turns it on for one), and heavy.yml tests Linux stable and MSRV there on the exact PR head
+# (the shared test block has no checkout ref input), so test and msrv are not release-PR lanes. A
+# dispatch runs Linux stable and MSRV through heavy.yml too, so test and msrv list their events and
+# leave workflow_dispatch out: each suite runs once. supply-chain is a pull-request and queue lane
+# with no path filter: the shared block picks its auditors from the changed files (dependency-review,
+# cargo-deny, osv-scanner, zizmor), and the queue runs it in full (mode: full in ci.yml). A
+# release PR runs the lanes in release-pr-lanes (ci.yml) whatever it changes. Nightly and release
+# certification run the full suites too (heavy.yml, nightly.yml).
 lanes:
   lint: {class: light}
-  test: {class: heavy}   # Linux only; the macOS and Windows legs run in heavy.yml (T3)
-  msrv: {class: heavy}
+  # The crate is one library, so path selection decides whether its tests run. A path runs the
+  # tests unless it is known not to be a test input: an unknown path runs them, so a new build.rs
+  # or a new top-level directory is never skipped. README.md is an input: src/lib.rs includes it as
+  # the crate documentation (#![doc = include_str!]). A later glob re-includes what an earlier
+  # exclusion removed.
+  test:
+    class: heavy   # Linux only; the macOS and Windows legs run in heavy.yml (T3)
+    events: [pull_request, merge_group, push]   # a dispatch runs this suite in heavy.yml
+    paths:
+      - "**"
+      - "!*.md"
+      - "!docs/**"
+      - "!LICENSE"
+      - "!.gitignore"
+      - "!.github/**"
+      - "!scripts/**"
+      - "!fuzz/**"
+      - "!deny.toml"
+      - "!clippy.toml"
+      - "!_typos.toml"
+      - "!release-please-config.json"
+      - "!.release-please-manifest.json"
+      - "!.markdownlint-cli2.jsonc"
+      - "!.pre-commit-config.yaml"
+      - "!.taskrc.yml"
+      - "README.md"
+      - ".github/ci-lanes.yml"
+      - ".github/workflows/ci.yml"
+  msrv: {tier: queue, class: heavy, events: [pull_request, merge_group, push]}   # a dispatch runs MSRV in heavy.yml
   crate: {class: light}
   supply-chain: {class: light}
   security: {class: hosted}
   secrets-scan: {class: hosted}
-  pr-title: {class: hosted, events: [pull_request]}
   # T3 (docs/test-tiers.md): the macOS and Windows legs. Hosted runners, so no pool jobs.
   heavy: {tier: heavy, class: hosted}
+# force overrides paths, never tiers. The merge queue runs every lane of its tier.
+force:
+  push: all
+  schedule: all
+  workflow_dispatch: all
+  merge_group: all

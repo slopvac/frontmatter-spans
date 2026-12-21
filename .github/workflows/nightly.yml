@@ -1,8 +1,8 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# Runs the heavy tier (heavy.yml) when main has a commit since the last successful nightly. The
-# audits run every night, whatever changed: a new advisory needs no commit.
-# Routing is best-effort: the cross-OS legs run on hosted runners.
+# Runs the heavy tier when main has a commit since the last successful nightly: the Linux stable
+# and MSRV, macOS and Windows test suites, all in heavy.yml. The audits run every night, whatever
+# changed: a new advisory needs no commit.
 name: nightly
 
 on:
@@ -14,7 +14,7 @@ permissions: {}
 
 jobs:
   since:
-    uses: sjors-agentic/ci-workflows/.github/workflows/nightly-since.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/nightly-since.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
       actions: read
@@ -22,15 +22,12 @@ jobs:
   plan:
     needs: since
     if: ${{ !cancelled() }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
-      merge-queue: "false"
+      merge-queue: "true"
       nightly-changed: ${{ needs.since.outputs.changed }}
-      blacksmith-enabled: ${{ vars.BLACKSMITH_ENABLED }}
-    secrets:
-      RUNNER_SELECT_APP_KEY: ${{ secrets.RUNNER_SELECT_APP_KEY }}
 
   heavy:
     needs: plan
@@ -40,14 +37,14 @@ jobs:
       contents: read
 
   supply-chain:
-    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       sarif: false
 
   security:
-    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
       actions: read

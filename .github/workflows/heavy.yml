@@ -1,8 +1,10 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# T3, the heavy tier: the cross-OS test legs. ci.yml calls it on dispatch, the ci:heavy label and a
-# release PR; nightly.yml calls it on a schedule when main has new commits. Every job tests the PR
-# head, so rc-gate can compare the head's tree. The macOS and Windows legs run on hosted runners.
+# T3, the heavy tier: the full test suite on the exact head. ci.yml calls it on dispatch and on a
+# release PR; nightly.yml calls it on a schedule when main has new commits. The legs are Linux
+# stable, Linux MSRV, macOS and Windows. Every job tests the PR head, not GitHub's merge commit,
+# so rc-gate can compare the head's tree. The shared test block has no checkout ref input, so the
+# release PR runs its Linux stable and MSRV suites here, not through ci.yml's test and msrv lanes.
 name: heavy
 
 on:
@@ -16,7 +18,7 @@ env:
 
 jobs:
   test-os:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -24,7 +26,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        include:
+          - {name: ubuntu-latest, os: ubuntu-latest, rust: "1.99.1"}
+          - {name: macos-latest, os: macos-latest, rust: "1.99.1"}
+          - {name: windows-latest, os: windows-latest, rust: "1.99.1"}
+          - {name: msrv, os: ubuntu-latest, rust: "1.88"}
     defaults:
       run:
         shell: bash
@@ -34,9 +40,9 @@ jobs:
           # On a PR, test the head commit: rc-gate compares the head's tree, not the merge commit's.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: sjors-agentic/ci-workflows/actions/setup-ci@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+      - uses: sjors-agentic/ci-workflows/actions/setup-ci@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
         with:
-          tools: rust@1.99.1
+          tools: rust@${{ matrix.rust }}
           cargo-tools: cargo-nextest
       - run: cargo nextest run --locked --all-features --no-fail-fast
       - run: cargo test --locked --doc --all-features

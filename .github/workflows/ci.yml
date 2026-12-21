@@ -1,16 +1,17 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# Pool routing is best-effort: when the pool is busy or unreachable, a routed job runs on
-# ubuntu-latest instead. ci-gate / verdict is the check to require; ci-ok mirrors it so the
-# ruleset keeps working until it requires ci-gate / verdict.
+# This is a public repository: every job here runs on ubuntu-latest, with no runner selection.
+# The macOS and Windows legs in heavy.yml run on their own hosted runners.
+# ci-ok is the required check. It runs the shared ci-gate action as a step, so the ruleset
+# keeps requiring ci-ok without a second job to mirror a verdict.
 name: CI
 
 on:
   pull_request:
-    # edited: a retitled PR runs pr-title again. ready_for_review: ci-gate fails on a draft.
-    # labeled: the ci:heavy label starts the heavy tier on a PR.
-    types: [opened, edited, synchronize, reopened, ready_for_review, labeled]
-  # The merge queue runs CI on each entry; ci-gate / verdict is the required check there too.
+    # ready_for_review: ci-gate fails on a draft. Not edited or labeled: a retitle, a body edit or
+    # a label would cancel the run in progress and restart CI. pr-title.yml checks a retitle.
+    types: [opened, synchronize, reopened, ready_for_review]
+  # The merge queue runs CI on each entry; ci-ok is the required check there too.
   merge_group:
   push:
     branches: [main]
@@ -20,9 +21,9 @@ on:
 
 permissions: {}
 
-# A new push cancels the PR's older run. Runs on main are never cancelled.
+# A new push cancels the PR's older run. Any other event gets its own group and is never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.event.pull_request.number && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}-{1}-{2}', github.event_name, github.sha, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -31,36 +32,40 @@ env:
 
 jobs:
   plan:
-    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
-      merge-queue: "false"
+      merge-queue: "true"
       bot-login: ${{ vars.RELEASE_APP_BOT_LOGIN }}
-      # A release PR runs every lane, as the old CI did, and the heavy tier too (plan turns it on for
-      # a release-please PR), so rc-gate can read heavy / heavy-gate on the release PR's head.
-      release-pr-lanes: '["lint","test","msrv","crate","supply-chain","security","secrets-scan","pr-title"]'
-      blacksmith-enabled: ${{ vars.BLACKSMITH_ENABLED }}
-    secrets:
-      RUNNER_SELECT_APP_KEY: ${{ secrets.RUNNER_SELECT_APP_KEY }}
+      # The ci:heavy label does not start CI (no labeled trigger); a dispatch runs the heavy tier.
+      heavy-label: ""
+      # A release PR runs the lanes below, and the heavy tier (plan turns it on for a release-please
+      # PR). The shared test block cannot check out the PR head: it has no ref input and plan
+      # needs the merge commit. So test and msrv stay off a release PR here, and heavy.yml runs the
+      # Linux stable and MSRV suites on the exact head; the crate job below sets the head ref.
+      # release-pr-files "**" makes every file a release file: plan applies release-pr-lanes to
+      # every release PR, not only one that changes just the changelog, and a release PR never
+      # falls back to path selection.
+      release-pr-lanes: '["lint","crate","supply-chain","security","secrets-scan"]'
+      release-pr-files: '["**"]'
 
   # fmt and clippy -D warnings
   lint:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).lint }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
-      recipe: check
+      task: check
       languages: '["rust"]'
-      runs-on: ${{ needs.plan.outputs.runs-on-light }}
 
-  # The pinned toolchain on Linux (routed). The macOS and Windows legs are in heavy.yml, T3.
+  # The pinned toolchain on Linux, on the merge commit. A release PR runs it in heavy.yml instead, on the exact head.
   test:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).test }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
@@ -68,12 +73,11 @@ jobs:
       features: all-features
       doctests: true
       setup: '{"tools": "rust@1.99.1"}'
-      runs-on: ${{ needs.plan.outputs.runs-on-heavy }}
 
   msrv:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).msrv }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
@@ -82,21 +86,23 @@ jobs:
       features: all-features
       doctests: true
       setup: '{"tools": "rust@1.88"}'
-      runs-on: ${{ needs.plan.outputs.runs-on-heavy }}
 
   # Local: no shared block covers rustdoc with -D warnings, cargo publish --dry-run or cargo-semver-checks.
   crate:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).crate }}
-    runs-on: ${{ fromJSON(needs.plan.outputs.runs-on-light || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A release PR is certified on its exact head. Any other run checks github.sha, so an
+          # ordinary PR's semver check tests the proposed merge, as the queue does.
+          ref: ${{ needs.plan.outputs.release-pr == 'true' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: sjors-agentic/ci-workflows/actions/setup-ci@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+      - uses: sjors-agentic/ci-workflows/actions/setup-ci@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
         with:
           tools: rust@1.99.1
       - name: Build the docs
@@ -131,17 +137,18 @@ jobs:
   supply-chain:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       sarif: false
-      runs-on: ${{ needs.plan.outputs.runs-on-light }}
+      # The queue audits in full: in auto mode a group with no dependency file audits nothing.
+      mode: ${{ github.event_name == 'merge_group' && 'full' || 'auto' }}
 
   security:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
       actions: read
@@ -151,19 +158,13 @@ jobs:
   secrets-scan:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       sarif: false
 
-  pr-title:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['pr-title'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/pr-title.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
-    permissions: {}
-
-  # T3: the macOS and Windows test legs. Runs on dispatch, the ci:heavy label and a release PR.
+  # T3: the macOS and Windows test legs. Runs on dispatch and on a release PR.
   # Its gate job is named heavy / heavy-gate, which rc-gate reads on the release PR.
   heavy:
     needs: plan
@@ -172,28 +173,17 @@ jobs:
     permissions:
       contents: read
 
-  ci-gate:
-    if: ${{ always() }}
-    needs: [plan, lint, test, msrv, crate, supply-chain, security, secrets-scan, pr-title, heavy]
-    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@8aeb68ea667aff69bbf8be6d42bab298a31d6041 # v1.9.0
-    permissions: {}
-    with:
-      needs: ${{ toJSON(needs) }}
-      plan: ${{ needs.plan.outputs.lanes }}
-      planner: plan
-
-  # Transitional: the main ruleset requires the context "ci-ok". Drop this job once the ruleset
-  # requires "ci-gate / verdict".
+  # The required check. The shared gate runs as a step, so the job keeps the name ci-ok.
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: ci-gate
+    needs: [plan, lint, test, msrv, crate, supply-chain, security, secrets-scan, heavy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Fail unless ci-gate passed
-        if: ${{ needs.ci-gate.result != 'success' }}
-        run: |
-          echo "ci-gate did not pass."
-          exit 1
+      - uses: sjors-agentic/ci-workflows/actions/ci-gate@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
+        with:
+          needs: ${{ toJSON(needs) }}
+          plan: ${{ needs.plan.outputs.lanes }}
+          planner: plan
