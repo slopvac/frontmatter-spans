@@ -1,14 +1,36 @@
 # Lanes for the shared plan job (sjors-agentic/ci-workflows, docs/plan.md).
-# A lane name is a job id in ci.yml. Routing is best-effort: when the
-# pool is busy, a routed job runs on ubuntu-latest.
+# A lane name is a job id in ci.yml. The class is informational: every job runs on ubuntu-latest
+# (public repository).
+#
+# A pull request runs the T1 lanes. The merge queue runs every T1 and T2 lane in full (force), so
+# msrv and supply-chain run there and not on the pull request. Nightly and release certification
+# run the full suites too (heavy.yml, nightly.yml).
 lanes:
   lint: {class: light}
-  test: {class: heavy}   # Linux only; the macOS and Windows legs run in heavy.yml (T3)
-  msrv: {class: heavy}
+  # The crate is one library, so path selection decides whether its tests run. README.md is a
+  # crate input: src/lib.rs includes it as the crate documentation (#![doc = include_str!]).
+  test:
+    class: heavy   # Linux only; the macOS and Windows legs run in heavy.yml (T3)
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "README.md"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/ci-lanes.yml"
+      - ".github/workflows/ci.yml"
+  msrv: {tier: queue, class: heavy}
   crate: {class: light}
-  supply-chain: {class: light}
+  supply-chain: {tier: queue, class: light}
   security: {class: hosted}
   secrets-scan: {class: hosted}
   pr-title: {class: hosted, events: [pull_request]}
   # T3 (docs/test-tiers.md): the macOS and Windows legs. Hosted runners, so no pool jobs.
   heavy: {tier: heavy, class: hosted}
+# force overrides paths, never tiers. The merge queue runs every lane of its tier.
+force:
+  push: all
+  schedule: all
+  workflow_dispatch: all
+  merge_group: all
