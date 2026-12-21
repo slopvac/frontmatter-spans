@@ -67,7 +67,8 @@ lanes (`.github/ci-lanes.yml`): `lint` (fmt, clippy), `test` (Linux; skipped for
 only known non-inputs such as docs), `msrv` (merge queue; a release PR runs it in `heavy.yml`), `crate` (rustdoc,
 `cargo publish --dry-run`, cargo-semver-checks once a release is on crates.io), `supply-chain`
 (dependency review, cargo-deny, osv-scanner, zizmor), `security`, `secrets-scan` and `ci-ok`.
-`ci-ok` aggregates the rest and is the one required status check. A retitle or a label does not
+`ci-ok` aggregates the rest and is the aggregate code check. It is not the only check: `license/cla`
+is a separate required check, and `pr-title / check` is a separate check. A retitle or a label does not
 restart `ci.yml`; `pr-title.yml` checks the title on its own. Every action is pinned by commit SHA
 with a version comment, and Dependabot updates them weekly.
 
