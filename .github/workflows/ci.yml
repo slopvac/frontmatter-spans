@@ -1,6 +1,7 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# This is a public repository: every job runs on ubuntu-latest, with no runner selection.
+# This is a public repository: every job here runs on ubuntu-latest, with no runner selection.
+# The macOS and Windows legs in heavy.yml run on their own hosted runners.
 # ci-ok is the required check. It runs the shared ci-gate action as a step, so the ruleset
 # keeps requiring ci-ok without a second job to mirror a verdict.
 name: CI
@@ -10,7 +11,7 @@ on:
     # edited: a retitled PR runs pr-title again. ready_for_review: ci-gate fails on a draft.
     # labeled: the ci:heavy label starts the heavy tier on a PR.
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled]
-  # The merge queue runs CI on each entry; ci-gate / verdict is the required check there too.
+  # The merge queue runs CI on each entry; ci-ok is the required check there too.
   merge_group:
   push:
     branches: [main]
@@ -39,8 +40,9 @@ jobs:
       bot-login: ${{ vars.RELEASE_APP_BOT_LOGIN }}
       # A release PR runs every pull-request lane, and the heavy tier too (plan turns it on for a
       # release-please PR), so rc-gate can read heavy / heavy-gate on the release PR's head.
-      # msrv and supply-chain run in the merge queue (.github/ci-lanes.yml).
-      release-pr-lanes: '["lint","test","crate","security","secrets-scan","pr-title"]'
+      # msrv is a queue and heavy lane, so it runs on a release PR through the heavy tier.
+      # supply-chain is added here: a release PR that changes only release files would otherwise skip it.
+      release-pr-lanes: '["lint","test","crate","supply-chain","security","secrets-scan","pr-title"]'
 
   # fmt and clippy -D warnings
   lint:
@@ -131,6 +133,8 @@ jobs:
       contents: read
     with:
       sarif: false
+      # The queue audits in full: in auto mode a group with no dependency file audits nothing.
+      mode: ${{ github.event_name == 'merge_group' && 'full' || 'auto' }}
 
   security:
     needs: plan

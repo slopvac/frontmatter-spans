@@ -2,9 +2,12 @@
 # A lane name is a job id in ci.yml. The class is informational: every job runs on ubuntu-latest
 # (public repository).
 #
-# A pull request runs the T1 lanes. The merge queue runs every T1 and T2 lane in full (force), so
-# msrv and supply-chain run there and not on the pull request. Nightly and release certification
-# run the full suites too (heavy.yml, nightly.yml).
+# A pull request runs the T1 lanes. The merge queue runs every T1 and T2 lane in full (force).
+# msrv is queue and heavy tier: it runs in the queue and on a release PR (plan turns the heavy
+# tier on for one), not on an ordinary PR. supply-chain stays a T1 lane selected by dependency and
+# CI-policy paths, so dependency-review still runs on a PR that changes them; the queue runs it in
+# full (mode: full in ci.yml). Nightly and release certification run the full suites too
+# (heavy.yml, nightly.yml).
 lanes:
   lint: {class: light}
   # The crate is one library, so path selection decides whether its tests run. README.md is a
@@ -17,12 +20,32 @@ lanes:
       - "README.md"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "build.rs"
+      - ".cargo/**"
+      - ".config/nextest.toml"
       - "rust-toolchain.toml"
       - ".github/ci-lanes.yml"
       - ".github/workflows/ci.yml"
-  msrv: {tier: queue, class: heavy}
+  msrv: {tier: [queue, heavy], class: heavy}
   crate: {class: light}
-  supply-chain: {tier: queue, class: light}
+  # The paths are the shared supply-chain.yml's pull_request path list (ecosystems.supply_chain_paths)
+  # for a Rust repository that uses GitHub Actions.
+  supply-chain:
+    class: light
+    paths:
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - "**/deny.toml"
+      - "**/.cargo/config.toml"
+      - "**/osv-scanner.toml"
+      - "zizmor.yml"
+      - ".github/zizmor.yml"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - "**/action.yml"
+      - "**/action.yaml"
+      - "mise.toml"
+      - ".mise.toml"
   security: {class: hosted}
   secrets-scan: {class: hosted}
   pr-title: {class: hosted, events: [pull_request]}
