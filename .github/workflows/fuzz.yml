@@ -19,5 +19,7 @@ jobs:
     with:
       engine: rust
       rust-harness: cargo-fuzz
+      # The one [[bin]] of fuzz/Cargo.toml (fuzz/fuzz_targets/parse.rs), named so auto-discovery cannot drop it.
+      targets: '["parse"]'
       seconds-per-target: 60
       timeout-minutes: 20
