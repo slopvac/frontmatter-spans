@@ -9,6 +9,8 @@ You need [rustup](https://rustup.rs). `rust-toolchain.toml` pins the stable tool
 rustfmt and clippy, and rustup installs it on first use. The minimum supported Rust version
 is 1.88.
 
+Install the git hooks with `prek install --hook-type pre-commit --hook-type commit-msg`.
+
 ```sh
 git clone https://github.com/srobroek/frontmatter-spans
 cd frontmatter-spans
