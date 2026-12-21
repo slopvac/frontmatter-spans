@@ -1,0 +1,12 @@
+// Base from ci-workflows presets/prek/markdownlint-cli2.jsonc. MD013 (line length) is off: prose here wraps at 100 columns.
+{
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD024": { "siblings_only": true }
+  },
+  // release-please writes the changelog; the config's top-level exclude skips it in the hook too.
+  // the PR template starts at an h2 on purpose (MD041); bead TODO-bead
+  "ignores": ["CHANGELOG.md", "**/CHANGELOG.md", "node_modules/**", ".github/PULL_REQUEST_TEMPLATE.md"],
+  "gitignore": true
+}
