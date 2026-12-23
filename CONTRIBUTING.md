@@ -7,7 +7,7 @@ release flow are in [docs/engineering.md](docs/engineering.md).
 
 You need [rustup](https://rustup.rs). `rust-toolchain.toml` pins the stable toolchain with
 rustfmt and clippy, and rustup installs it on first use. The minimum supported Rust version
-is 1.100.
+is 1.100 (`rust-version`). CI tests on the pinned 1.100.1 and has no separate MSRV check; to try the floor yourself, run `cargo +1.100 test` (optional).
 
 Install the git hooks with `prek install --hook-type pre-commit --hook-type commit-msg`.
 

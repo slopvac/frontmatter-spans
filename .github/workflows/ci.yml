@@ -41,8 +41,8 @@ jobs:
       heavy-label: ""
       # A release PR runs the lanes below, and the heavy tier (plan turns it on for a release-please
       # PR). The shared test block cannot check out the PR head: it has no ref input and plan
-      # needs the merge commit. So test and msrv stay off a release PR here, and heavy.yml runs the
-      # Linux stable and MSRV suites on the exact head; the crate job below sets the head ref.
+      # needs the merge commit. So test stays off a release PR here, and heavy.yml runs the
+      # Linux stable suite on the exact head; the crate job below sets the head ref.
       # release-pr-files "**" makes every file a release file: plan applies release-pr-lanes to
       # every release PR, not only one that changes just the changelog, and a release PR never
       # falls back to path selection.
@@ -72,19 +72,6 @@ jobs:
       features: all-features
       doctests: true
       setup: '{"tools": "rust@1.100.1"}'
-
-  msrv:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).msrv }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
-    permissions:
-      contents: read
-    with:
-      runner: nextest
-      name: msrv
-      features: all-features
-      doctests: true
-      setup: '{"tools": "rust@1.100.0"}'
 
   # Local: no shared block covers rustdoc with -D warnings, cargo publish --dry-run or cargo-semver-checks.
   crate:
@@ -176,7 +163,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [plan, lint, test, msrv, crate, supply-chain, security, secrets-scan, heavy]
+    needs: [plan, lint, test, crate, supply-chain, security, secrets-scan, heavy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

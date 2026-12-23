@@ -5,7 +5,7 @@ every key and value. Read [docs/engineering.md](docs/engineering.md) before you 
 
 - Checks: `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`,
   `cargo test --all-features`, `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features`.
-- MSRV is 1.100. Do not use newer language or library features, and check with `cargo +1.100 test`.
+- MSRV is 1.100. Do not use newer language or library features. CI does not enforce the MSRV separately; it tests on the pinned 1.100.1.
 - No `unsafe`. Public items are documented. Hostile input returns an error and never panics.
 - Commits and PR titles use Conventional Commits. Do not edit `CHANGELOG.md` or the version by
   hand: release-please owns both.
