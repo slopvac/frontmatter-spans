@@ -31,7 +31,7 @@ env:
 
 jobs:
   plan:
-    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
     permissions:
       contents: read
     with:
@@ -53,18 +53,19 @@ jobs:
   lint:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).lint }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/lint.yml@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
     permissions:
       contents: read
     with:
       task: check
       languages: '["rust"]'
+      hygiene: all
 
   # The pinned toolchain on Linux, on the merge commit. A release PR runs it in heavy.yml instead, on the exact head.
   test:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).test }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
     permissions:
       contents: read
     with:
@@ -88,7 +89,7 @@ jobs:
           # ordinary PR's semver check tests the proposed merge, as the queue does.
           ref: ${{ needs.plan.outputs.release-pr == 'true' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: sjors-agentic/ci-workflows/actions/setup-ci@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+      - uses: sjors-agentic/ci-workflows/actions/setup-ci@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
         with:
           tools: rust@1.100.1
       - name: Build the docs
@@ -123,7 +124,7 @@ jobs:
   supply-chain:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
     permissions:
       contents: read
     with:
@@ -134,7 +135,7 @@ jobs:
   security:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
     permissions:
       contents: read
       actions: read
@@ -144,7 +145,7 @@ jobs:
   secrets-scan:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
     permissions:
       contents: read
     with:
@@ -168,7 +169,7 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - uses: sjors-agentic/ci-workflows/actions/ci-gate@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
+      - uses: sjors-agentic/ci-workflows/actions/ci-gate@544f376abd2b5c105f52408287f6cd5b649e809c # v3.7.0
         with:
           needs: ${{ toJSON(needs) }}
           plan: ${{ needs.plan.outputs.lanes }}
