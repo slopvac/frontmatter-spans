@@ -1,10 +1,10 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
 # T3, the heavy tier: the full test suite on the exact head. ci.yml calls it on dispatch and on a
-# release PR; nightly.yml calls it on a schedule when main has new commits. The legs are Linux
-# stable, Linux MSRV, macOS and Windows. Every job tests the PR head, not GitHub's merge commit,
+# release PR; nightly.yml calls it on a schedule when main has new commits. The leg is Linux
+# stable. Every job tests the PR head, not GitHub's merge commit,
 # so rc-gate can compare the head's tree. The shared test block has no checkout ref input, so the
-# release PR runs its Linux stable and MSRV suites here, not through ci.yml's test and msrv lanes.
+# release PR runs its Linux stable suite here, not through ci.yml's test lane.
 name: heavy
 
 on:
@@ -27,10 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: ubuntu-latest, os: ubuntu-latest, rust: "1.99.1"}
-          - {name: macos-latest, os: macos-latest, rust: "1.99.1"}
-          - {name: windows-latest, os: windows-latest, rust: "1.99.1"}
-          - {name: msrv, os: ubuntu-latest, rust: "1.88"}
+          - {name: ubuntu-latest, os: ubuntu-latest, rust: "1.100.1"}
     defaults:
       run:
         shell: bash

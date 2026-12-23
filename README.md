@@ -16,7 +16,7 @@ It exists because no other crate gives front-matter values spans: `gray_matter` 
 cargo add frontmatter-spans
 ```
 
-The minimum supported Rust version is 1.88.
+The minimum supported Rust version is 1.100.
 
 ## Use
 

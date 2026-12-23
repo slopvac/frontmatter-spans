@@ -32,12 +32,10 @@ An `#[allow]` or `#[expect]` needs a `reason`.
 
 ## MSRV policy
 
-The minimum supported Rust version is **1.88**, set as `rust-version` in `Cargo.toml` and tested
-by the `msrv` CI job with `cargo +1.88 test --all-features`. 1.88 is the floor because the code
-uses let chains (stable in edition 2024 from 1.88) and the dev-dependency `proptest` 1.12 needs
-1.88. Raising the MSRV is a minor-version change while the crate is 0.x and is called out in the
-changelog. Update `rust-version`, the `msrv` job name and command, the README and
-CONTRIBUTING.md together.
+The minimum supported Rust version is **1.100**, set as `rust-version` in `Cargo.toml` and not
+enforced by a separate CI check. CI builds and tests on the pinned toolchain, 1.100.1. 1.100 is the floor because the owner pins the
+toolchain there. Raising the MSRV is a minor-version change while the crate is 0.x and is called out in the
+changelog. Update `rust-version`, the README and CONTRIBUTING.md together.
 
 `rust-toolchain.toml` pins the stable toolchain used for development and for the lint, test and
 release jobs. Bump it with a normal change.
@@ -64,7 +62,7 @@ Never weaken an assertion or edit an expected value just to pass.
 
 `ci.yml` runs on pull requests, in the merge queue and on pushes to `main`. A plan job selects the
 lanes (`.github/ci-lanes.yml`): `lint` (fmt, clippy), `test` (Linux; skipped for a change that touches
-only known non-inputs such as docs), `msrv` (merge queue; a release PR runs it in `heavy.yml`), `crate` (rustdoc,
+only known non-inputs such as docs), `crate` (rustdoc,
 `cargo publish --dry-run`, cargo-semver-checks once a release is on crates.io), `supply-chain`
 (dependency review, cargo-deny, osv-scanner, zizmor), `security`, `secrets-scan` and `ci-ok`.
 `ci-ok` aggregates the rest and is the aggregate code check. It is not the only check: `license/cla`
@@ -73,8 +71,8 @@ restart `ci.yml`; `pr-title.yml` checks the title on its own. Every action is pi
 with a version comment, and Dependabot updates them weekly.
 
 The heavy tier (`heavy.yml`, T3 of the shared test tiers) runs the full suite on the exact head:
-Linux stable, Linux MSRV, macOS and Windows. The shared test block cannot check out the PR head, so
-a release PR runs its Linux suites here, not in the `test` and `msrv` lanes. The heavy tier runs on
+Linux stable. The shared test block cannot check out the PR head, so
+a release PR runs its Linux suite here, not in the `test` lane. The heavy tier runs on
 `workflow_dispatch`, on the release PR, and from `nightly.yml` when `main` has a commit since the
 last successful scheduled run. `heavy / heavy-gate` is the job that `release/rc-gate` reads on the release PR (`.github/release-families.yml`).
 `nightly.yml` also runs the supply-chain and security audits every night.
@@ -93,13 +91,13 @@ Commits. Version 0.x uses `bump-minor-pre-major`, so a breaking change bumps the
    remote, peels to that SHA and matches the `Cargo.toml` version. Then `verify` runs
    `cargo test --all-features` and `cargo package --locked`. The Linux test stays here as a check on
    the tagged tree until `main` requires up-to-date branches. The release PR has already run the
-   heavy tier, with the Linux, macOS and Windows legs, on its head.
+   heavy tier, with the Linux stable leg, on its head.
 5. The `publish` job runs in the `release` environment with only `contents: read` and
    `id-token: write`. It checks out the same SHA, repeats the tag check, skips if crates.io already
    has the version, then exchanges its OIDC token for a short-lived crates.io token
    ([trusted publishing](https://crates.io/docs/trusted-publishing)) and runs
    `cargo publish --locked --no-verify`. It runs no tests or build of its own. It publishes from the
-   same commit instead of uploading a built `.crate` because that needs no extra registry step.
+   same commit and uploads no prebuilt `.crate`, so no extra registry step is needed.
    The repeated tag check closes the gap between the two jobs.
 
 ### One-time setup and the first publish

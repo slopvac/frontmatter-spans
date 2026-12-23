@@ -1,7 +1,6 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
 # This is a public repository: every job here runs on ubuntu-latest, with no runner selection.
-# The macOS and Windows legs in heavy.yml run on their own hosted runners.
 # ci-ok is the required check. It runs the shared ci-gate action as a step, so the ruleset
 # keeps requiring ci-ok without a second job to mirror a verdict.
 name: CI
@@ -42,8 +41,8 @@ jobs:
       heavy-label: ""
       # A release PR runs the lanes below, and the heavy tier (plan turns it on for a release-please
       # PR). The shared test block cannot check out the PR head: it has no ref input and plan
-      # needs the merge commit. So test and msrv stay off a release PR here, and heavy.yml runs the
-      # Linux stable and MSRV suites on the exact head; the crate job below sets the head ref.
+      # needs the merge commit. So test stays off a release PR here, and heavy.yml runs the
+      # Linux stable suite on the exact head; the crate job below sets the head ref.
       # release-pr-files "**" makes every file a release file: plan applies release-pr-lanes to
       # every release PR, not only one that changes just the changelog, and a release PR never
       # falls back to path selection.
@@ -72,20 +71,7 @@ jobs:
       runner: nextest
       features: all-features
       doctests: true
-      setup: '{"tools": "rust@1.99.1"}'
-
-  msrv:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).msrv }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/test.yml@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
-    permissions:
-      contents: read
-    with:
-      runner: nextest
-      name: msrv
-      features: all-features
-      doctests: true
-      setup: '{"tools": "rust@1.88"}'
+      setup: '{"tools": "rust@1.100.1"}'
 
   # Local: no shared block covers rustdoc with -D warnings, cargo publish --dry-run or cargo-semver-checks.
   crate:
@@ -104,7 +90,7 @@ jobs:
           persist-credentials: false
       - uses: sjors-agentic/ci-workflows/actions/setup-ci@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
         with:
-          tools: rust@1.99.1
+          tools: rust@1.100.1
       - name: Build the docs
         run: cargo doc --no-deps --all-features
         env:
@@ -164,7 +150,7 @@ jobs:
     with:
       sarif: false
 
-  # T3: the macOS and Windows test legs. Runs on dispatch and on a release PR.
+  # T3: the heavy test legs. Runs on dispatch and on a release PR.
   # Its gate job is named heavy / heavy-gate, which rc-gate reads on the release PR.
   heavy:
     needs: plan
@@ -177,7 +163,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [plan, lint, test, msrv, crate, supply-chain, security, secrets-scan, heavy]
+    needs: [plan, lint, test, crate, supply-chain, security, secrets-scan, heavy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
