@@ -40,9 +40,9 @@ jobs:
       # The ci:heavy label does not start CI (no labeled trigger); a dispatch runs the heavy tier.
       heavy-label: ""
       # A release PR runs the lanes below, and the heavy tier (plan turns it on for a release-please
-      # PR). The shared test block cannot check out the PR head: it has no ref input and plan
-      # needs the merge commit. So test stays off a release PR here, and heavy.yml runs the
-      # Linux stable suite on the exact head; the crate job below sets the head ref.
+      # PR). Since v3.7.0, plan checks out the exact head on a release-please PR. The shared test
+      # block stays off a release PR here, and heavy.yml runs the Linux stable suite on that head;
+      # the crate job below sets the head ref.
       # release-pr-files "**" makes every file a release file: plan applies release-pr-lanes to
       # every release PR, not only one that changes just the changelog, and a release PR never
       # falls back to path selection.
