@@ -1,7 +1,7 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
 # This is a public repository: every job here runs on ubuntu-latest, with no runner selection.
-# The macOS and Windows legs in heavy.yml run on their own hosted runners.
+# The Windows leg in heavy.yml run on their own hosted runners.
 # ci-ok is the required check. It runs the shared ci-gate action as a step, so the ruleset
 # keeps requiring ci-ok without a second job to mirror a verdict.
 name: CI
@@ -72,7 +72,7 @@ jobs:
       runner: nextest
       features: all-features
       doctests: true
-      setup: '{"tools": "rust@1.99.1"}'
+      setup: '{"tools": "rust@1.100.1"}'
 
   msrv:
     needs: plan
@@ -85,7 +85,7 @@ jobs:
       name: msrv
       features: all-features
       doctests: true
-      setup: '{"tools": "rust@1.88"}'
+      setup: '{"tools": "rust@1.100"}'
 
   # Local: no shared block covers rustdoc with -D warnings, cargo publish --dry-run or cargo-semver-checks.
   crate:
@@ -104,7 +104,7 @@ jobs:
           persist-credentials: false
       - uses: sjors-agentic/ci-workflows/actions/setup-ci@9f86604649a5cad272cb04a3dac973af9d42e1a5 # v3.1.0
         with:
-          tools: rust@1.99.1
+          tools: rust@1.100.1
       - name: Build the docs
         run: cargo doc --no-deps --all-features
         env:
@@ -164,7 +164,7 @@ jobs:
     with:
       sarif: false
 
-  # T3: the macOS and Windows test legs. Runs on dispatch and on a release PR.
+  # T3: the Windows test leg. Runs on dispatch and on a release PR.
   # Its gate job is named heavy / heavy-gate, which rc-gate reads on the release PR.
   heavy:
     needs: plan

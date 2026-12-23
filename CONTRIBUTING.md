@@ -7,7 +7,7 @@ release flow are in [docs/engineering.md](docs/engineering.md).
 
 You need [rustup](https://rustup.rs). `rust-toolchain.toml` pins the stable toolchain with
 rustfmt and clippy, and rustup installs it on first use. The minimum supported Rust version
-is 1.88.
+is 1.100.
 
 Install the git hooks with `prek install --hook-type pre-commit --hook-type commit-msg`.
 
@@ -32,7 +32,7 @@ cargo deny check     # needs cargo-deny
 Library code in `src/lib.rs` also warns on clippy restriction lints such as `unwrap_used`,
 `indexing_slicing` and `as_conversions`, and `-D warnings` turns those warnings into CI failures.
 `clippy.toml` lets test code unwrap, expect, panic, index and print. Write library code to return
-errors instead, and keep it compatible with Rust 1.88.
+errors instead, and keep it compatible with Rust 1.100.
 
 Fuzzing needs a nightly toolchain and `cargo install cargo-fuzz --locked`:
 
