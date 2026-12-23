@@ -1,0 +1,15 @@
+{
+  "limit": 15,
+  "functions": {
+    "src/yaml.rs::event": 25,
+    "tests/common/mod.rs::check": 35,
+    "tests/common/mod.rs::has_trailing_comment": 30,
+    "tests/generated_yaml.rs::block": 56
+  },
+  "grown": [
+    {
+      "reason": "first baseline",
+      "count": 4
+    }
+  ]
+}
