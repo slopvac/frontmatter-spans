@@ -7,6 +7,8 @@ version: '3.55'
 
 vars:
   LANGS: rust
+  # Local and pre-push hygiene runs only report; CI's lint job sets enforce itself.
+  HYGIENE_ENFORCE: none
 
 includes:
   ci:
