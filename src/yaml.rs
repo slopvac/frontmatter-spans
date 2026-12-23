@@ -134,57 +134,74 @@ impl Offsets<'_> {
     fn property(&self, start: Marker, sigil: u8) -> Option<crate::Span> {
         let bytes = self.content.as_bytes();
         let at = self.local(start);
-        let is_ws = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_whitespace);
-        let token_end = |mut i: usize| {
-            if bytes.get(i) == Some(&b'!') && bytes.get(i + 1) == Some(&b'<') {
-                // A verbatim tag runs to its closing `>` and may contain commas.
-                while bytes.get(i).is_some_and(|&b| b != b'>') && !is_ws(i) {
-                    i += 1;
-                }
-                return (i + 1).min(bytes.len());
-            }
-            while bytes
-                .get(i)
-                .is_some_and(|&b| !b.is_ascii_whitespace() && !matches!(b, b',' | b']' | b'}'))
-            {
-                i += 1;
-            }
-            i
-        };
-        let mut tokens: Vec<(usize, usize)> = Vec::new();
-        if matches!(bytes.get(at), Some(b'&' | b'!')) {
-            let mut i = at;
-            while matches!(bytes.get(i), Some(b'&' | b'!')) {
-                let end = token_end(i);
-                tokens.push((i, end));
-                i = end;
-                while matches!(bytes.get(i), Some(b' ' | b'\t' | b'\n' | b'\r')) {
-                    i += 1;
-                }
-            }
+        let tokens = if matches!(bytes.get(at), Some(b'&' | b'!')) {
+            property_tokens_from(bytes, at)
         } else {
-            let mut pos = at;
-            loop {
-                while pos > 0 && is_ws(pos - 1) {
-                    pos -= 1;
-                }
-                let end = pos;
-                while pos > 0 && !is_ws(pos - 1) {
-                    pos -= 1;
-                }
-                if pos < end && matches!(bytes.get(pos), Some(b'&' | b'!')) {
-                    tokens.push((pos, end));
-                } else {
-                    break;
-                }
-            }
-            tokens.reverse();
-        }
+            property_tokens_before(bytes, at)
+        };
         tokens
             .into_iter()
             .find(|&(s, _)| bytes.get(s) == Some(&sigil))
             .map(|(s, e)| self.index.span(self.base + s..self.base + e))
     }
+}
+
+/// Where the `&` or `!` token starting at `i` ends.
+fn property_token_end(bytes: &[u8], mut i: usize) -> usize {
+    let is_ws = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_whitespace);
+    if bytes.get(i) == Some(&b'!') && bytes.get(i + 1) == Some(&b'<') {
+        // A verbatim tag runs to its closing `>` and may contain commas.
+        while bytes.get(i).is_some_and(|&b| b != b'>') && !is_ws(i) {
+            i += 1;
+        }
+        return (i + 1).min(bytes.len());
+    }
+    while bytes
+        .get(i)
+        .is_some_and(|&b| !b.is_ascii_whitespace() && !matches!(b, b',' | b']' | b'}'))
+    {
+        i += 1;
+    }
+    i
+}
+
+/// The property tokens that start at `at` and follow one another on the node's own line or
+/// the lines after it, as `(start, end)` byte offsets.
+fn property_tokens_from(bytes: &[u8], at: usize) -> Vec<(usize, usize)> {
+    let mut tokens = Vec::new();
+    let mut i = at;
+    while matches!(bytes.get(i), Some(b'&' | b'!')) {
+        let end = property_token_end(bytes, i);
+        tokens.push((i, end));
+        i = end;
+        while matches!(bytes.get(i), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+            i += 1;
+        }
+    }
+    tokens
+}
+
+/// The property tokens that sit before `at`, on earlier lines, in source order.
+fn property_tokens_before(bytes: &[u8], at: usize) -> Vec<(usize, usize)> {
+    let is_ws = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_whitespace);
+    let mut tokens = Vec::new();
+    let mut pos = at;
+    loop {
+        while pos > 0 && is_ws(pos - 1) {
+            pos -= 1;
+        }
+        let end = pos;
+        while pos > 0 && !is_ws(pos - 1) {
+            pos -= 1;
+        }
+        if pos < end && matches!(bytes.get(pos), Some(b'&' | b'!')) {
+            tokens.push((pos, end));
+        } else {
+            break;
+        }
+    }
+    tokens.reverse();
+    tokens
 }
 
 /// The end of block scalar content that saphyr reports as `lo..hi`.
