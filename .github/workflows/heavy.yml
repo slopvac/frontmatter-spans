@@ -29,7 +29,7 @@ jobs:
         include:
           - {name: ubuntu-latest, os: ubuntu-latest, rust: "1.100.1"}
           - {name: windows-latest, os: windows-latest, rust: "1.100.1"}
-          - {name: msrv, os: ubuntu-latest, rust: "1.100"}
+          - {name: msrv, os: ubuntu-latest, rust: "1.100.0"}
     defaults:
       run:
         shell: bash

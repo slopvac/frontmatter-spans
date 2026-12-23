@@ -85,7 +85,7 @@ jobs:
       name: msrv
       features: all-features
       doctests: true
-      setup: '{"tools": "rust@1.100"}'
+      setup: '{"tools": "rust@1.100.0"}'
 
   # Local: no shared block covers rustdoc with -D warnings, cargo publish --dry-run or cargo-semver-checks.
   crate:

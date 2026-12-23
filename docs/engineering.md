@@ -33,7 +33,7 @@ An `#[allow]` or `#[expect]` needs a `reason`.
 ## MSRV policy
 
 The minimum supported Rust version is **1.100**, set as `rust-version` in `Cargo.toml` and tested
-by the `msrv` CI job with `cargo +1.100 test --all-features`. 1.100 is the floor because the owner pins the toolchain there: `rust-version` equals the
+by the `msrv` CI job with `cargo +1.100.0 test --all-features`. 1.100 is the floor because the owner pins the toolchain there: `rust-version` equals the
 pinned toolchain, so the `msrv` job tests the same version. Raising the MSRV is a minor-version change while the crate is 0.x and is called out in the
 changelog. Update `rust-version`, the `msrv` job name and command, the README and
 CONTRIBUTING.md together.
