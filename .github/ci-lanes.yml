@@ -1,6 +1,6 @@
 # Lanes for the shared plan job (sjors-agentic/ci-workflows, docs/plan.md). A lane name is a job id
 # in ci.yml. The class is informational: every job in ci.yml runs on ubuntu-latest (public
-# repository). The Windows leg in heavy.yml run on their own hosted runners.
+# repository).
 #
 # A pull request runs the T1 lanes. The merge queue runs every T1 and T2 lane in full (force).
 # msrv is a queue lane: it does not run on an ordinary PR. A release PR runs the heavy tier
@@ -20,7 +20,7 @@ lanes:
   # the crate documentation (#![doc = include_str!]). A later glob re-includes what an earlier
   # exclusion removed.
   test:
-    class: heavy   # Linux only; the Windows leg runs in heavy.yml (T3)
+    class: heavy   # Linux only; the heavy suites run in heavy.yml (T3)
     events: [pull_request, merge_group, push]   # a dispatch runs this suite in heavy.yml
     paths:
       - "**"
@@ -47,7 +47,7 @@ lanes:
   supply-chain: {class: light}
   security: {class: hosted}
   secrets-scan: {class: hosted}
-  # T3 (docs/test-tiers.md): the Windows leg. Hosted runners, so no pool jobs.
+  # T3 (docs/test-tiers.md): the heavy tier. Hosted runners, so no pool jobs.
   heavy: {tier: heavy, class: hosted}
 # force overrides paths, never tiers. The merge queue runs every lane of its tier.
 force:

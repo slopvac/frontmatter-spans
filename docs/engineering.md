@@ -72,7 +72,7 @@ restart `ci.yml`; `pr-title.yml` checks the title on its own. Every action is pi
 with a version comment, and Dependabot updates them weekly.
 
 The heavy tier (`heavy.yml`, T3 of the shared test tiers) runs the full suite on the exact head:
-Linux stable, Linux MSRV and Windows. The shared test block cannot check out the PR head, so
+Linux stable and Linux MSRV. The shared test block cannot check out the PR head, so
 a release PR runs its Linux suites here, not in the `test` and `msrv` lanes. The heavy tier runs on
 `workflow_dispatch`, on the release PR, and from `nightly.yml` when `main` has a commit since the
 last successful scheduled run. `heavy / heavy-gate` is the job that `release/rc-gate` reads on the release PR (`.github/release-families.yml`).
@@ -92,7 +92,7 @@ Commits. Version 0.x uses `bump-minor-pre-major`, so a breaking change bumps the
    remote, peels to that SHA and matches the `Cargo.toml` version. Then `verify` runs
    `cargo test --all-features` and `cargo package --locked`. The Linux test stays here as a check on
    the tagged tree until `main` requires up-to-date branches. The release PR has already run the
-   heavy tier, with the Linux and Windows legs, on its head.
+   heavy tier, with the Linux stable and MSRV legs, on its head.
 5. The `publish` job runs in the `release` environment with only `contents: read` and
    `id-token: write`. It checks out the same SHA, repeats the tag check, skips if crates.io already
    has the version, then exchanges its OIDC token for a short-lived crates.io token

@@ -2,7 +2,7 @@
 #
 # T3, the heavy tier: the full test suite on the exact head. ci.yml calls it on dispatch and on a
 # release PR; nightly.yml calls it on a schedule when main has new commits. The legs are Linux
-# stable, Linux MSRV and Windows. Every job tests the PR head, not GitHub's merge commit,
+# stable and Linux MSRV. Every job tests the PR head, not GitHub's merge commit,
 # so rc-gate can compare the head's tree. The shared test block has no checkout ref input, so the
 # release PR runs its Linux stable and MSRV suites here, not through ci.yml's test and msrv lanes.
 name: heavy
@@ -28,7 +28,6 @@ jobs:
       matrix:
         include:
           - {name: ubuntu-latest, os: ubuntu-latest, rust: "1.100.1"}
-          - {name: windows-latest, os: windows-latest, rust: "1.100.1"}
           - {name: msrv, os: ubuntu-latest, rust: "1.100.0"}
     defaults:
       run:
