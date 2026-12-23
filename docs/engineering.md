@@ -23,6 +23,8 @@ The baseline is configured in `Cargo.toml` and enforced in CI with `-D warnings`
   `bare_urls`, `missing_crate_level_docs`.
 - clippy: `pedantic`, with `module_name_repetitions`, `missing_errors_doc` and
   `missing_panics_doc` allowed.
+- Cognitive complexity: functions over 15 are listed in `.ciwf/complexity-baseline.json`, which may
+  only shrink. `task hygiene` checks it; `task hygiene:baseline` ratchets it down.
 
 The library also enables a set of clippy restriction lints (for example `indexing_slicing`,
 `unwrap_used`, `as_conversions`) as crate attributes at the top of `src/lib.rs`. They apply to the
