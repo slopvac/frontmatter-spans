@@ -65,8 +65,10 @@ Never weaken an assertion or edit an expected value just to pass.
 `ci.yml` runs on pull requests, in the merge queue and on pushes to `main`. A plan job selects the
 lanes (`.github/ci-lanes.yml`): `lint` (fmt, clippy), `test` (Linux; skipped for a change that touches
 only known non-inputs such as docs), `crate` (rustdoc,
-`cargo publish --dry-run`, cargo-semver-checks once a release is on crates.io), `supply-chain`
-(dependency review, cargo-deny, osv-scanner, zizmor), `security`, `secrets-scan` and `ci-ok`.
+`cargo publish --dry-run`, cargo-semver-checks once a release is on crates.io), `static-checks`
+(one job: supply-chain with dependency review, cargo-deny, osv-scanner and zizmor; security with
+actionlint and the pin check; secrets-scan; and package-contents in `block` mode, which fails a PR
+whose published crate would ship an agent or tooling path) and `ci-ok`.
 `ci-ok` aggregates the rest and is the aggregate code check. It is not the only check: `license/cla`
 is a separate required check, and `pr-title / check` is a separate check. A retitle or a label does not
 restart `ci.yml`; `pr-title.yml` checks the title on its own. Every action is pinned by commit SHA
