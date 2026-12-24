@@ -3,6 +3,10 @@
 default_install_hook_types:
 - pre-commit
 - commit-msg
+- pre-push
+# A hook with no stage of its own runs only at pre-commit; pre-push runs only hygiene-deps.
+default_stages:
+- pre-commit
 exclude: (^|/)(CHANGELOG\.md|\.release-please-manifest\.json)$
 repos:
 - repo: builtin
@@ -10,7 +14,9 @@ repos:
   - id: trailing-whitespace
     args:
     - --markdown-linebreak-ext=md
+    stages: [pre-commit]
   - id: end-of-file-fixer
+    stages: [pre-commit]
 - repo: https://github.com/crate-ci/typos
   rev: v1.53.0
   hooks:
@@ -18,6 +24,7 @@ repos:
     args:
     - --force-exclude
     exclude: (^|/)(testdata|vendor)/|\.(svg|map)$|\.min\.(js|css)$
+    stages: [pre-commit]
 - repo: https://github.com/DavidAnson/markdownlint-cli2
   rev: v0.25.0
   hooks:
@@ -68,6 +75,7 @@ repos:
   rev: v3.15.0-1
   hooks:
   - id: shfmt
+    stages: [pre-commit]
 - repo: local
   hooks:
   - id: cargo-fmt
@@ -77,3 +85,17 @@ repos:
     types:
     - rust
     pass_filenames: false
+  - id: hygiene-staged
+    name: complexity of the staged functions (new or worse than HEAD)
+    entry: bash -c '[ -n "${CI:-}" ] && exit 0; exec task hygiene:staged'
+    language: system
+    pass_filenames: false
+    files: \.(py|rs|go|[cm]?[jt]sx?|java|kt|scala|c|h|cc|cpp|hpp|cs|rb|php|swift|lua)$
+    stages: [pre-commit]
+  - id: hygiene-deps
+    name: dead code and unused dependencies new against the default branch
+    entry: task hygiene:diff "HYGIENE_CHECKS=shear vulture"
+    language: system
+    pass_filenames: false
+    always_run: true
+    stages: [pre-push]

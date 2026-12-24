@@ -9,7 +9,7 @@ You need [rustup](https://rustup.rs). `rust-toolchain.toml` pins the stable tool
 rustfmt and clippy, and rustup installs it on first use. The minimum supported Rust version
 is 1.100 (`rust-version`). CI tests on the pinned 1.100.1 and has no separate MSRV check; to try the floor yourself, run `cargo +1.100 test` (optional).
 
-Install the git hooks with `prek install --hook-type pre-commit --hook-type commit-msg`.
+Install the git hooks with `prek install`. It installs the pre-commit, commit-msg and pre-push hooks that `.pre-commit-config.yaml` lists.
 
 ```sh
 git clone https://github.com/srobroek/frontmatter-spans
