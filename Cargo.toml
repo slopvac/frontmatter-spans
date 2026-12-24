@@ -13,7 +13,6 @@ keywords = ["frontmatter", "front-matter", "yaml", "toml", "span"]
 categories = ["parser-implementations", "text-processing"]
 include = [
   "src/**",
-  "tests/**",
   "Cargo.toml",
   "README.md",
   "LICENSE",
