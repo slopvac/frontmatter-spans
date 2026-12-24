@@ -46,7 +46,7 @@ jobs:
       # release-pr-files "**" makes every file a release file: plan applies release-pr-lanes to
       # every release PR, not only one that changes just the changelog, and a release PR never
       # falls back to path selection.
-      release-pr-lanes: '["lint","crate","supply-chain","security","secrets-scan"]'
+      release-pr-lanes: '["lint","crate","static-checks"]'
       release-pr-files: '["**"]'
 
   # fmt and clippy -D warnings
@@ -120,36 +120,23 @@ jobs:
         if: ${{ steps.published.outputs.exists == 'true' }}
         uses: obi1kenobi/cargo-semver-checks-action@6b69fcf40e9b5fb17adeb57e4b6ecd020649a239 # v2.9
 
-  # cargo-deny (deny.toml), osv-scanner and zizmor.
-  supply-chain:
+  # One job, four parts: cargo-deny, osv-scanner and zizmor (supply-chain), actionlint and the pin check
+  # (security), gitleaks (secrets-scan), and package-contents, which fails a PR whose published crate
+  # would ship an agent or tooling path such as src/AGENTS.md.
+  static-checks:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@63a8cb9af0ad46cc45a2ea78c8176a1be8b8cbdf # v3.8.0
-    permissions:
-      contents: read
-    with:
-      sarif: false
-      # The queue audits in full: in auto mode a group with no dependency file audits nothing.
-      mode: ${{ github.event_name == 'merge_group' && 'full' || 'auto' }}
-
-  security:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@63a8cb9af0ad46cc45a2ea78c8176a1be8b8cbdf # v3.8.0
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['static-checks'] }}
+    uses: sjors-agentic/ci-workflows/.github/workflows/static-checks.yml@63a8cb9af0ad46cc45a2ea78c8176a1be8b8cbdf # v3.8.0
     permissions:
       contents: read
       actions: read
     with:
-      sarif: false
-
-  secrets-scan:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@63a8cb9af0ad46cc45a2ea78c8176a1be8b8cbdf # v3.8.0
-    permissions:
-      contents: read
-    with:
-      sarif: false
+      package-contents: block
+      supply-chain-sarif: false
+      # The queue audits in full: in auto mode a group with no dependency file audits nothing.
+      supply-chain-mode: ${{ github.event_name == 'merge_group' && 'full' || 'auto' }}
+      security-sarif: false
+      secrets-scan-sarif: false
 
   # T3: the heavy test legs. Runs on dispatch and on a release PR.
   # Its gate job is named heavy / heavy-gate, which rc-gate reads on the release PR.
@@ -164,7 +151,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [plan, lint, test, crate, supply-chain, security, secrets-scan, heavy]
+    needs: [plan, lint, test, crate, static-checks, heavy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
