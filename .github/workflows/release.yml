@@ -18,7 +18,7 @@ jobs:
   # The shared block opens the release PR and tags with the release App token.
   # Publishing stays local: it needs the release environment and an OIDC grant.
   release-please:
-    uses: sjors-agentic/ci-workflows/.github/workflows/release-please.yml@436728dc76a82bf22beb4c8f85431796657c7e2e # v3.10.3
+    uses: sjors-agentic/ci-workflows/.github/workflows/release-please.yml@86391e748a9ab82561ccc9273ac3cfca19a39db1 # v3.11.0
     permissions:
       contents: write
       pull-requests: write
@@ -84,7 +84,7 @@ jobs:
       # has (0.1.0 was published by hand), checks that this job runs in environment release, exchanges
       # this workflow's OIDC identity for a short-lived token and runs cargo publish --locked. no-verify
       # keeps today's --no-verify: the verify job already tested and packaged this commit.
-      - uses: sjors-agentic/ci-workflows/actions/publish-crates@436728dc76a82bf22beb4c8f85431796657c7e2e # v3.10.3
+      - uses: sjors-agentic/ci-workflows/actions/publish-crates@86391e748a9ab82561ccc9273ac3cfca19a39db1 # v3.11.0
         with:
           tag: ${{ needs.release-please.outputs.tag_name }}
           environment: release
